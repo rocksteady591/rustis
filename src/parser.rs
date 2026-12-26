@@ -13,6 +13,21 @@ pub fn parse(row: String, data: &mut Data) -> Result<(), String> {
     Ok(())
 }
 
+fn get_parse(row: &str, data: &Data) -> Result<String, String> {
+    let res_parse: Vec<&str> = row.split_whitespace().collect();
+    if res_parse.is_empty() {
+        return Err("Parse data empty or len < 2".to_owned());
+    }
+
+    let val = data
+        .get(res_parse[0])
+        .map_err(|err| format!("ошибка получения GET:  {err}"))?;
+    match val {
+        Value::String(str) => Ok(str),
+        Value::Array(_) => Err("некорректное значение".to_owned()),
+    }
+}
+
 fn set_parse(row: &str, data: &mut Data) -> Result<(), String> {
     let res_parse: Vec<&str> = row.split_whitespace().collect();
     if res_parse.is_empty() || res_parse.len() < 2 {
@@ -23,4 +38,3 @@ fn set_parse(row: &str, data: &mut Data) -> Result<(), String> {
         .map_err(|err| format!("ошибка вставки SET: {err}"))?;
     Ok(())
 }
-

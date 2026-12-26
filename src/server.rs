@@ -1,4 +1,7 @@
-use std::io;
+use std::{
+    io,
+    sync::{Arc, Mutex},
+};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     net::{TcpListener, TcpStream},
@@ -17,39 +20,38 @@ pub async fn run() -> io::Result<()> {
     loop {
         let (mut socket, peer) = listener.accept().await?;
         println!("Новое подключение {peer}");
+        let data = Arc::new(Mutex::new(Data::default()));
         tokio::spawn(async move {
-            if let Err(err) = handle_connection(socket).await {
+            if let Err(err) = handle_connection(socket, data).await {
                 eprintln!("Ошибка соединения с {peer}: {err}");
             }
         });
     }
 }
 
-async fn handle_connection(mut socket: TcpStream) -> io::Result<()> {
+async fn handle_connection(mut socket: TcpStream, data: Arc<Mutex<Data>>) -> io::Result<()> {
     let hello_response = String::from("Вы подключились успешно\n");
     socket.write_all(hello_response.as_bytes()).await?;
-    let mut data = Data::default();
+
+    let (r, mut w) = socket.into_split();
+    let mut reader = BufReader::new(r);
     loop {
         let mut line = String::new();
-        let bytes_read = {
-            let mut reader = BufReader::new(&mut socket);
-            reader.read_line(&mut line).await?
-        };
+        let bytes_read = { reader.read_line(&mut line).await? };
 
         if bytes_read == 0 {
             continue;
         }
-        let res = parser::parse(line, &mut data);
+        let res = parser::parse(line, &data);
         match res {
             Ok(()) => {
                 let response = String::from("Операция выполнена успешно\n");
-                socket.write_all(response.as_bytes()).await?;
+                w.write_all(response.as_bytes()).await?;
             }
             Err(err) => {
                 let response = format!("Операция не выполнена: {err}\n");
-                socket.write_all(response.as_bytes()).await?;
+                w.write_all(response.as_bytes()).await?;
             }
         }
     }
 }
-
