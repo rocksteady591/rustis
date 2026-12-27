@@ -9,6 +9,11 @@ pub fn parse(row: String, data: &mut Data) -> Result<(), String> {
             .strip_prefix("SET ")
             .ok_or_else(|| "Ошибка команды SET".to_owned())?;
         set_parse(trim_row, data).map_err(|err| format!("error: {err}"))?;
+    } else if row.starts_with("GET") {
+        let trim_row = row
+            .strip_prefix("GET ")
+            .ok_or_else(|| "Ошибка команды GET".to_owned())?;
+        get_parse(trim_row, &data).map_err(|err| format!("error: {err}"))?;
     }
     Ok(())
 }
